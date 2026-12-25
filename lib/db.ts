@@ -1,0 +1,119 @@
+import { Pool } from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
+import {
+  pgTable,
+  text,
+  integer,
+  boolean,
+  uuid,
+  timestamp,
+  customType,
+} from "drizzle-orm/pg-core";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { cache } from "react";
+
+export const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 6,
+  connectionTimeoutMillis: 4000,
+});
+export const db = drizzle(pool);
+const str = (name: string) => text(name).notNull();
+const id = () => uuid("id").primaryKey().defaultRandom();
+export const profile = pgTable("profile", {
+  id: integer("id").primaryKey(),
+  name: str("name"),
+  bio: str("bio"),
+  role: str("role"),
+  github: str("github"),
+  experience: str("experience"),
+});
+export const entries = pgTable("entries", {
+  id: id(),
+  section: str("section"),
+  slug: str("slug"),
+  title: str("title"),
+  summary: str("summary"),
+  body: str("body"),
+  tag: str("tag"),
+  url: str("url"),
+  published: boolean("published").notNull(),
+  updated: timestamp("updated", { withTimezone: true }).defaultNow().notNull(),
+});
+const binary = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+export const assets = pgTable("assets", {
+  id: id(),
+  name: str("name"),
+  size: integer("size").notNull(),
+  bytes: binary("bytes").notNull(),
+  cv: boolean("cv").notNull().default(false),
+  listed: boolean("listed").notNull().default(false),
+  digest: text("digest"),
+  expires: timestamp("expires", { withTimezone: true }),
+  created: timestamp("created", { withTimezone: true }).defaultNow(),
+});
+export const messages = pgTable("messages", {
+  id: id(),
+  name: str("name"),
+  email: str("email"),
+  body: str("body"),
+  created: timestamp("created", { withTimezone: true }).notNull().defaultNow(),
+});
+export const getProfile = cache(
+  async () => (await db.select().from(profile).where(eq(profile.id, 1)))[0],
+);
+export const getEntry = cache(
+  async (section: string, slug: string) =>
+    (
+      await db
+        .select()
+        .from(entries)
+        .where(
+          and(
+            eq(entries.published, true),
+            eq(entries.section, section),
+            eq(entries.slug, slug),
+          ),
+        )
+    )[0],
+);
+export function list(section: string, limit = 100, offset = 0) {
+  return db
+    .select({
+      id: entries.id,
+      title: entries.title,
+      summary: entries.summary,
+      tag: entries.tag,
+      section: entries.section,
+      slug: entries.slug,
+      updated: entries.updated,
+    })
+    .from(entries)
+    .where(and(eq(entries.section, section), eq(entries.published, true)))
+    .orderBy(desc(entries.updated), entries.slug)
+    .limit(limit)
+    .offset(offset);
+}
+export function files(publicOnly = true) {
+  return db
+    .select({
+      id: assets.id,
+      name: assets.name,
+      size: assets.size,
+      cv: assets.cv,
+      listed: assets.listed,
+      expires: assets.expires,
+    })
+    .from(assets)
+    .where(publicOnly ? eq(assets.listed, true) : undefined)
+    .orderBy(desc(assets.created));
+}
+// Shared across instances, with only two fixed keys. Never trust client-supplied IP headers.
+export async function allow(key: "contact" | "login", limit: number) {
+  const result =
+    await db.execute(sql`INSERT INTO quotas VALUES (${key},1,now()+interval '1 minute')
+ ON CONFLICT(key) DO UPDATE SET hits=CASE WHEN quotas.until_at<=now() THEN 1 ELSE quotas.hits+1 END,
+ until_at=CASE WHEN quotas.until_at<=now() THEN excluded.until_at ELSE quotas.until_at END
+ RETURNING hits`);
+  return Number(result.rows[0].hits) <= limit;
+}
