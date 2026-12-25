@@ -143,6 +143,7 @@ test("Profile edits and CV visibility follow owner settings", async ({
   await expect(file).toContainText("Riêng tư");
   expect((await request.get(path)).status()).toBe(404);
   expect(await (await request.get("/")).text()).not.toContain(path);
+  page.once("dialog", (dialog) => dialog.accept());
   await file.getByText("Xóa").click();
   await expect(file).toHaveCount(0);
 });
