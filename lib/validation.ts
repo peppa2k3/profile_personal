@@ -1,3 +1,4 @@
+import { tagsSchema, dateSchema } from "./content";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 const field = (max: number) => z.string().trim().min(1).max(max);
@@ -14,17 +15,27 @@ export const profileSchema = z.object({
   github: link,
   avatar: image,
 });
-export const entrySchema = z.object({
-  section: z.enum(["projects", "blog"]),
-  slug: field(96).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
-  title: field(140),
-  tag: field(32),
-  summary: field(300),
-  body: field(50000),
-  url: link,
-  cover: image,
-  published: z.literal("on").optional().transform(Boolean),
-});
+export const entrySchema = z
+  .object({
+    section: z.enum(["projects", "blog"]),
+    slug: field(96).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+    title: field(140),
+    tag: field(32),
+    summary: field(300),
+    body: field(50000),
+    url: link,
+    cover: image,
+    tags: tagsSchema,
+    publishAt: dateSchema,
+    format: z.enum(["plain", "markdown"]).default("plain"),
+    published: z.literal("on").optional().transform(Boolean),
+  })
+  .transform(({ format, published, publishAt, ...entry }) => ({
+    ...entry,
+    markdown: format === "markdown",
+    publishAt: published ? publishAt : null,
+    published: published && !publishAt,
+  }));
 export const contactSchema = z.object({
   name: field(80),
   email: z.email().max(254),
