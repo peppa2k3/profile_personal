@@ -61,3 +61,7 @@ Playwright cần database thử riêng. Dùng các biến môi trường như tr
 - Chỉ tải tệp đã kiểm tra lên. Bộ lọc đuôi tệp và kiểm tra đầu PDF không thay thế quét mã độc. Tránh ghi URL /s/ vào access log. Hạn mức toàn site mỗi phút là 10 lần đăng nhập và 5 liên hệ, nên thêm giới hạn theo IP tại proxy trước khi mở ra Internet. Dữ liệu quản trị được tải theo từng mục, phù hợp kho nhỏ.
 - Dùng HTTPS cho production. Với Traefik dạng container, kết nối riêng service web vào mạng proxy hiện có và trỏ router tới port 3000, giữ Host và X-Forwarded-Proto. Không công khai PostgreSQL. Kiểm tra /health trả HTTP 200 và kiểm tra thao tác đăng nhập, lưu nháp sau mỗi lần nâng cấp.
 - Sao lưu cả DB trước khi nâng cấp, bao gồm tệp và dữ liệu đăng nhập. Ví dụ chạy `docker compose exec -T db pg_dump -U platform -Fc platform > ../platform.dump`. Bảo vệ bản sao ngoài repo. Kiểm tra khôi phục bằng pg_restore trên database riêng. Khi rollback sử dụng image trước và bản sao DB tương ứng sau khi dừng ghi, đối soát dữ liệu mới. Không xóa volume bằng down -v.
+
+## Staging CI/CD với infra-deploy
+
+Xem [hướng dẫn đăng ký staging riêng cho VPS](deploy/README.md). Quy trình không đụng tới profile/MongoDB/Traefik production đang chạy.

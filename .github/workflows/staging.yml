@@ -1,0 +1,67 @@
+name: Profile staging candidate
+on:
+  push:
+    branches: [deploy/profile-staging, develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: profile-staging-candidate-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/deploy/profile-staging'
+    uses: ./.github/workflows/ci.yml
+  web:
+    needs: verify
+    permissions:
+      contents: read
+      packages: write
+    uses: peppa2k3/infra-deploy/.github/workflows/build-image.yml@a8e19bb47a7208950d1e11dfab6aeb8e3b6fd4c7
+    with:
+      image: ghcr.io/peppa2k3/profile_personal/web
+      dockerfile: Dockerfile
+  migrate:
+    needs: verify
+    permissions:
+      contents: read
+      packages: write
+    uses: peppa2k3/infra-deploy/.github/workflows/build-image.yml@a8e19bb47a7208950d1e11dfab6aeb8e3b6fd4c7
+    with:
+      image: ghcr.io/peppa2k3/profile_personal/migrate
+      dockerfile: deploy/Dockerfile.migrate
+  release:
+    needs: [web, migrate]
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      request: ${{ steps.request.outputs.request }}
+    steps:
+      - id: request
+        env:
+          WEB: ${{ needs.web.outputs.image_ref }}
+          MIGRATE: ${{ needs.migrate.outputs.image_ref }}
+          WEB_SHA: ${{ needs.web.outputs.source_sha }}
+          MIGRATE_SHA: ${{ needs.migrate.outputs.source_sha }}
+        run: |
+          python3 - <<'PY'
+          import json,os,re
+          assert os.environ["WEB_SHA"] == os.environ["MIGRATE_SHA"] == os.environ["GITHUB_SHA"]
+          assert re.fullmatch(r"[a-f0-9]{40}", os.environ["GITHUB_SHA"])
+          for service in ("WEB","MIGRATE"):
+              assert re.fullmatch(r"ghcr\.io/peppa2k3/profile_personal/"+service.lower()+r"@sha256:[a-f0-9]{64}",os.environ[service])
+          req={"version":1,"app":"personal-profile","environment":"staging","operation":"deploy",
+               "release":os.environ["GITHUB_SHA"],"images":{"web":os.environ["WEB"],"migrate":os.environ["MIGRATE"]}}
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f: f.write("request="+json.dumps(req,separators=(",",":"))+"\n")
+          print("Candidate validated:",json.dumps(req))
+          PY
+  deploy:
+    needs: release
+    # Owner enables only after VPS enrollment, GHCR pull access and staging secrets.
+    if: vars.PROFILE_STAGING_ENABLED == 'true'
+    permissions: {}
+    uses: peppa2k3/infra-deploy/.github/workflows/deploy.yml@a8e19bb47a7208950d1e11dfab6aeb8e3b6fd4c7
+    with:
+      app: personal-profile
+      environment: staging
+      request: ${{ needs.release.outputs.request }}

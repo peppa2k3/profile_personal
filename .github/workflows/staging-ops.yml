@@ -1,0 +1,35 @@
+name: Profile staging status and rollback
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [status, rollback]
+        default: status
+        required: true
+permissions: {}
+jobs:
+  request:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/deploy/profile-staging'
+    runs-on: ubuntu-latest
+    outputs:
+      request: ${{ steps.request.outputs.request }}
+    steps:
+      - id: request
+        env:
+          OP: ${{ inputs.operation }}
+        run: |
+          python3 - <<'PY'
+          import json,os
+          op=os.environ["OP"]
+          assert op in ("status","rollback")
+          req={"version":1,"app":"personal-profile","environment":"staging","operation":op}
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f: f.write("request="+json.dumps(req,separators=(",",":"))+"\n")
+          PY
+  deploy:
+    needs: request
+    uses: peppa2k3/infra-deploy/.github/workflows/deploy.yml@a8e19bb47a7208950d1e11dfab6aeb8e3b6fd4c7
+    with:
+      app: personal-profile
+      environment: staging
+      request: ${{ needs.request.outputs.request }}
