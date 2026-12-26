@@ -1,6 +1,6 @@
 {
   "name": "personal-platform",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
@@ -20,6 +20,7 @@
     "@fontsource/be-vietnam-pro": "^5.3.1",
     "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",
+    "highlight.js": "^11.13.0",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
     "nodemailer": "^11.3.0",
@@ -27,6 +28,9 @@
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7.0.2",
+    "remark-gfm": "^4.0.1",
     "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },

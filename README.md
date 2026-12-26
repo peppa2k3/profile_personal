@@ -1,6 +1,8 @@
-# Personal Platform · v1.1.0
+# Personal Platform · v1.2.0
 
 Website cá nhân có trang quản trị tiếng Việt. Một ứng dụng Next.js App Router dùng TypeScript, PostgreSQL, Drizzle ORM và Better Auth. Giao diện responsive, font cục bộ và hình minh họa SVG. Xem [lộ trình và cách chuyển dữ liệu](docs/ROADMAP.md).
+
+Xem [hướng dẫn nâng cấp 1.2](docs/UPGRADE-1.2.md) để dùng Markdown, tự lưu, khôi phục phiên bản, hẹn giờ đăng, tìm kiếm và đồng bộ GitHub.
 
 Xem [hướng dẫn nâng cấp 1.1](docs/UPGRADE-1.1.md) để thiết lập xác thực hai bước, email, avatar, ảnh bìa, khôi phục CV và nhập dữ liệu cũ.
 
@@ -58,7 +60,7 @@ Các lệnh `npm run test:integration` và `npm run e2e` cần database thử ri
 
 ## Vận hành và giới hạn
 
-- Server Components đọc PostgreSQL. Server Actions kiểm tra chủ sở hữu trước khi ghi dữ liệu quản trị. Better Auth chỉ được gọi phía máy chủ. Trang công khai và sitemap lọc bản nháp. Bài viết là văn bản thuần, không thực thi HTML.
+- Server Components đọc PostgreSQL. Server Actions kiểm tra chủ sở hữu trước khi ghi dữ liệu quản trị. Better Auth chỉ được gọi phía máy chủ. Trang công khai và sitemap lọc bản nháp. Bài viết dùng văn bản thuần hoặc Markdown, bỏ qua HTML thô.
 - Tệp tải lên mặc định riêng tư, tối đa 10 MiB mỗi tệp, lưu trong PostgreSQL. Link 24 giờ hiển thị một lần, tạo lại sẽ thay link cũ. Người nhận link có thể chuyển tiếp. Thu hồi link không ẩn tệp đã công khai. Chọn Chuyển về riêng tư để ẩn và thu hồi. Khi thay CV, CV cũ chuyển về riêng tư.
 - Chỉ tải tệp đã kiểm tra lên. Bộ lọc đuôi tệp và kiểm tra đầu PDF không thay thế quét mã độc. Tránh ghi URL /s/ vào access log. Hạn mức toàn site mỗi phút là 10 lần đăng nhập, 8 thao tác xác thực hai bước và 5 liên hệ, nên thêm giới hạn theo IP tại proxy trước khi mở ra Internet. Dữ liệu quản trị được tải theo từng mục, phù hợp kho nhỏ.
 - Dùng HTTPS cho production. Với Traefik dạng container, kết nối riêng service web vào mạng proxy hiện có và trỏ router tới port 3000, giữ Host và X-Forwarded-Proto. Không công khai PostgreSQL. Kiểm tra /health trả HTTP 200 và kiểm tra thao tác đăng nhập, lưu nháp sau mỗi lần nâng cấp.

@@ -13,7 +13,7 @@ import {
   validFile,
   hashToken,
 } from "@/lib/validation";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 
@@ -68,12 +68,26 @@ export async function saveEntry(data: FormData) {
   if (!result.success) back("entries", "invalid");
   const id = data.get("id");
   try {
-    if (id)
-      await db
-        .update(entries)
-        .set({ ...result.data, updated: new Date() })
-        .where(eq(entries.id, z.uuid().parse(id)));
-    else await db.insert(entries).values(result.data);
+    const ok = await db.transaction(async (tx) => {
+      if (id) {
+        const saved = await tx
+          .update(entries)
+          .set({ ...result.data, updated: new Date() })
+          .where(
+            and(
+              eq(entries.id, z.uuid().parse(id)),
+              eq(entries.revision, Number(data.get("revision"))),
+            ),
+          )
+          .returning({ id: entries.id });
+        if (!saved.length) return false;
+      } else await tx.insert(entries).values(result.data);
+      await tx.execute(
+        sql`DELETE FROM working_copies WHERE slot=${id || "new"}`,
+      );
+      return true;
+    });
+    if (!ok) back("entries", "conflict");
   } catch (error) {
     if (
       error instanceof Error &&

@@ -136,13 +136,11 @@ test("Profile edits and CV visibility follow owner settings", async ({
   expect(await (await request.get("/")).text()).toContain(path);
   expect(await (await request.get(path)).text()).toBe(sample);
   const secondName = randomUUID() + ".pdf";
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: secondName,
-      mimeType: "application/pdf",
-      buffer: Buffer.from(sample),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: secondName,
+    mimeType: "application/pdf",
+    buffer: Buffer.from(sample),
+  });
   await page.getByRole("button", { name: "Tải lên", exact: true }).click();
   const second = page.locator("article").filter({ hasText: secondName });
   await second.getByText("Dùng làm CV công khai").click();
@@ -238,4 +236,66 @@ test("TOTP enrollment, login challenge, recovery and disable", async ({
   await page.getByLabel("Mật khẩu hiện tại").fill(process.env.OWNER_PASSWORD!);
   await page.getByText("Tắt xác thực hai bước").click();
   await expect(page.getByText("Thiết lập xác thực")).toBeVisible();
+});
+
+test("Autosave, preview, scheduling, search, history and draft isolation", async ({
+  page,
+  request,
+}) => {
+  await signIn(page);
+  await page.getByText("Nội dung", { exact: true }).click();
+  const slug = "cms-" + randomUUID();
+  const create = page.locator("details").filter({ hasText: "+ Tạo nội dung" });
+  await create.locator("summary").click();
+  await create.locator("[name=section]").selectOption("blog");
+  for (const [name, value] of Object.entries({
+    title: slug,
+    slug,
+    summary: "example",
+    tag: "Helpdesk",
+    tags: "support, windows",
+    body: "## Heading\n\n**Hello**\n\n```js\nconst msg = 1;\n```\n\n<script>bad()</script>",
+    publishAt: "2099-01-01T10:00",
+  })) {
+    await create.locator("[name=" + name + "]").fill(value);
+  }
+  await create.getByText("Xem trước", { exact: true }).click();
+  await expect(create.locator(".preview-content strong")).toHaveText("Hello");
+  await expect(create.getByText("Đã tự lưu bản nháp")).toBeVisible();
+  await page.reload();
+  await create.locator("summary").click();
+  await create.getByText("Mở bản tự lưu").click();
+  await expect(create.locator("[name=title]")).toHaveValue(slug);
+  await create.locator("[name=published]").check();
+  await create.getByText("Lưu nội dung").click();
+  const article = page.locator("details").filter({ hasText: slug });
+  await expect(article.locator("summary")).toContainText("Hẹn đăng");
+  for (const path of ["/", "/blog", "/blog?tag=support", "/sitemap.xml"])
+    expect(await (await request.get(path)).text()).not.toContain(slug);
+  await article.locator("summary").click();
+  await article.locator("[name=publishAt]").fill("");
+  await article.getByText("Lưu nội dung").click();
+  await expect(article.locator("summary")).toContainText("Công khai");
+  const view = await page.context().newPage();
+  await view.goto("/blog?q=" + slug + "&category=Helpdesk&tag=windows");
+  await view.getByText(slug, { exact: true }).click();
+  await expect(view.locator(".markdown strong")).toHaveText("Hello");
+  await expect(view.locator(".markdown code.hljs")).toBeVisible();
+  await expect(view.locator(".markdown script")).toHaveCount(0);
+  await view.goto("/blog?q=" + slug + "&tag=missing");
+  await expect(view.getByText(slug, { exact: true })).toHaveCount(0);
+  await view.close();
+  await article.locator("summary").click();
+  await article.locator("[name=body]").fill("private-edit");
+  await expect(article.getByText("Đã tự lưu bản nháp")).toBeVisible();
+  expect(await (await request.get("/blog/" + slug)).text()).not.toContain(
+    "private-edit",
+  );
+  page.once("dialog", (d) => d.accept());
+  await article.locator(".history select").selectOption("1");
+  await expect(article.locator("[name=body]")).toHaveValue(/Heading/);
+  await expect(article.locator("[name=published]")).not.toBeChecked();
+  page.once("dialog", (d) => d.accept());
+  await article.getByText("Xóa").click();
+  await expect(article).toHaveCount(0);
 });

@@ -3,7 +3,7 @@ import { requireOwner } from "./owner";
 import { z } from "zod";
 export type Photo = { id: string; label: string; visible: boolean };
 const usage = `(EXISTS (SELECT 1 FROM profile WHERE avatar=m.id)
- OR EXISTS (SELECT 1 FROM entries WHERE cover=m.id AND published))`;
+ OR EXISTS (SELECT 1 FROM entries WHERE cover=m.id AND entry_visible(published,publish_at)))`;
 export async function photos() {
   await requireOwner();
   return (

@@ -1,3 +1,11 @@
+# 1.2.0 · 2026-12-26
+
+- Soạn Markdown có thanh công cụ, xem trước và tô màu khối mã.
+- Lưu riêng bản đang viết, bảo vệ khi sửa đồng thời, khôi phục tối đa 20 bản trước.
+- Lịch đăng UTC+7, tìm kiếm, lọc danh mục và thẻ trên trang dự án và blog.
+- Đồng bộ repo GitHub công khai theo yêu cầu và bổ sung thống kê quản trị.
+- [Hướng dẫn nâng cấp và vận hành](docs/UPGRADE-1.2.md).
+
 # 1.1.0 · 2026-12-26
 
 - Thêm avatar, thư viện ảnh WebP và ảnh bìa dự án, bài viết.

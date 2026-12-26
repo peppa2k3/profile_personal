@@ -1,5 +1,5 @@
-import { db, entries } from "@/lib/db";
-import { eq } from "drizzle-orm";
+import { db, entries, visible } from "@/lib/db";
+import { sql } from "drizzle-orm";
 export const dynamic = "force-dynamic";
 export default async function sitemap() {
   const base = process.env.SITE_URL;
@@ -7,10 +7,13 @@ export default async function sitemap() {
     .select({
       section: entries.section,
       slug: entries.slug,
-      updated: entries.updated,
+      updated:
+        sql<Date>`coalesce(${entries.publishAt},${entries.updated})`.mapWith(
+          entries.updated,
+        ),
     })
     .from(entries)
-    .where(eq(entries.published, true));
+    .where(visible);
   return [
     ...["", "/projects", "/blog", "/files", "/contact"].map((path) => ({
       url: base + path,

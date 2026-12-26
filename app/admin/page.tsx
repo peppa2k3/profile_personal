@@ -1,12 +1,13 @@
+import { Content, Dashboard } from "./content";
 import Security from "@/components/security";
 import Gallery from "./photos";
 import PhotoSelect from "@/components/photo-select";
-import { photos, type Photo } from "@/lib/media";
+import { photos } from "@/lib/media";
 import { retryNotification, restoreCV } from "@/app/actions";
 import { requireOwner } from "@/lib/owner";
-import { db, entries, getProfile, files, messages } from "@/lib/db";
+import { db, getProfile, files, messages } from "@/lib/db";
 import { desc } from "drizzle-orm";
-import { saveEntry, saveProfile, upload, logout } from "@/app/actions";
+import { saveProfile, upload, logout } from "@/app/actions";
 import { Remove, FileActions, Submit, FileInput } from "@/components/controls";
 import Link from "next/link";
 const tabs = {
@@ -38,6 +39,7 @@ export default async function Admin({
           <button>Đăng xuất</button>
         </form>
       </div>
+      <Dashboard />
       <div className="row tabs">
         {Object.entries(tabs).map(([k, v]) => (
           <Link
@@ -51,11 +53,17 @@ export default async function Admin({
       </div>
       {status && (
         <p role="status">
-          {status === "saved"
-            ? "Đã cập nhật."
-            : status === "duplicate"
-              ? "Đường dẫn đã tồn tại."
-              : "Dữ liệu không hợp lệ. Kiểm tra định dạng và giới hạn."}
+          {status === "github"
+            ? "Không đọc được repo. Kiểm tra tên repo công khai hoặc thử lại sau."
+            : status === "synced"
+              ? "Đã đồng bộ GitHub. Dự án mới được lưu ở chế độ nháp."
+              : status === "conflict"
+                ? "Nội dung đã thay đổi ở phiên khác. Tải lại trước khi sửa."
+                : status === "saved"
+                  ? "Đã cập nhật."
+                  : status === "duplicate"
+                    ? "Đường dẫn đã tồn tại."
+                    : "Dữ liệu không hợp lệ. Kiểm tra định dạng và giới hạn."}
         </p>
       )}
       {tab === "security" && (
@@ -102,28 +110,7 @@ export default async function Admin({
           <Submit>Lưu hồ sơ</Submit>
         </form>
       )}
-      {tab === "entries" && (
-        <>
-          <details className="panel">
-            <summary>+ Tạo nội dung</summary>
-            <Editor images={images} />
-          </details>
-          {(await db.select().from(entries).orderBy(desc(entries.updated))).map(
-            (item) => (
-              <details
-                className="panel"
-                key={item.id + item.updated.toISOString()}
-              >
-                <summary>
-                  {item.title} · {item.published ? "Công khai" : "Nháp"}
-                </summary>
-                <Editor item={item} images={images} />
-                <Remove tab="entries" id={item.id} />
-              </details>
-            ),
-          )}
-        </>
-      )}
+      {tab === "entries" && <Content images={images} />}
       {tab === "files" && (
         <>
           <form className="panel" action={upload}>
@@ -223,87 +210,5 @@ async function Inbox() {
         </article>
       ))}
     </>
-  );
-}
-function Editor({
-  item,
-  images,
-}: {
-  item?: typeof entries.$inferSelect;
-  images: Photo[];
-}) {
-  return (
-    <form action={saveEntry}>
-      <input type="hidden" name="id" value={item?.id ?? ""} />
-      <label>
-        Loại
-        <select name="section" defaultValue={item?.section}>
-          <option value="projects">Dự án</option>
-          <option value="blog">Bài viết</option>
-        </select>
-      </label>
-      <PhotoSelect name="cover" current={item?.cover} photos={images} />
-      <label>
-        Tiêu đề
-        <input
-          name="title"
-          required
-          maxLength={140}
-          defaultValue={item?.title}
-        />
-      </label>
-      <label>
-        Đường dẫn
-        <input
-          name="slug"
-          required
-          maxLength={96}
-          placeholder="du-an-moi"
-          pattern="[a-z0-9]+(-[a-z0-9]+)*"
-          defaultValue={item?.slug}
-        />
-      </label>
-      <label>
-        Chủ đề
-        <input name="tag" required maxLength={32} defaultValue={item?.tag} />
-      </label>
-      <label>
-        Tóm tắt
-        <textarea
-          name="summary"
-          required
-          maxLength={300}
-          defaultValue={item?.summary}
-        />
-      </label>
-      <label>
-        Nội dung
-        <textarea
-          rows={10}
-          name="body"
-          required
-          maxLength={50000}
-          defaultValue={item?.body}
-        />
-      </label>
-      <label>
-        Liên kết (HTTPS)
-        <input
-          type="url"
-          pattern="https://.*"
-          name="url"
-          defaultValue={item?.url}
-        />
-      </label>
-      <label>
-        <input
-          type="checkbox"
-          name="published"
-          defaultChecked={item?.published}
-        />{" "}
-        Công khai
-      </label>
-      <Submit>Lưu nội dung</Submit>
-    </form>
   );
 }

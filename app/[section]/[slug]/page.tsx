@@ -1,3 +1,4 @@
+import ArticleBody from "@/components/markdown";
 import { getEntry } from "@/lib/db";
 import { notFound } from "next/navigation";
 import Image from "next/image";
@@ -31,7 +32,7 @@ export default async function Detail({ params }: Props) {
       <h1>{item.title}</h1>
       <small>
         {item.tag} ·{" "}
-        {item.updated.toLocaleDateString("vi-VN", {
+        {(item.publishAt ?? item.updated).toLocaleDateString("vi-VN", {
           timeZone: "Asia/Ho_Chi_Minh",
         })}
       </small>
@@ -47,7 +48,28 @@ export default async function Detail({ params }: Props) {
         />
       )}
       <h3>{item.summary}</h3>
-      <p className="prose">{item.body}</p>
+      <ArticleBody body={item.body} markdown={item.markdown} />
+      <div className="row chips">
+        {item.tags.map((tag) => (
+          <Link
+            key={tag}
+            href={"/" + section + "?tag=" + encodeURIComponent(tag)}
+          >
+            #{tag}
+          </Link>
+        ))}
+      </div>
+      {item.github && section === "projects" && (
+        <aside className="panel">
+          <a href={"https://github.com/" + item.github.fullName}>
+            {item.github.fullName} ↗
+          </a>
+          <p>
+            {item.github.language} · ★ {item.github.stars} · {item.github.forks}{" "}
+            fork
+          </p>
+        </aside>
+      )}
       {item.url && (
         <a href={item.url} className="btn">
           Mở liên kết ↗

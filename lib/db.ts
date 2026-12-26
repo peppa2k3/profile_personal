@@ -1,3 +1,4 @@
+import type { Repository } from "./content";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import {
@@ -8,6 +9,7 @@ import {
   uuid,
   timestamp,
   customType,
+  jsonb,
 } from "drizzle-orm/pg-core";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { cache } from "react";
@@ -39,6 +41,11 @@ export const entries = pgTable("entries", {
   body: str("body"),
   tag: str("tag"),
   url: str("url"),
+  markdown: boolean("markdown").notNull().default(false),
+  tags: text("tags").array().notNull().default([]),
+  publishAt: timestamp("publish_at", { withTimezone: true }),
+  revision: integer("revision").notNull().default(1),
+  github: jsonb("github").$type<Repository>(),
   published: boolean("published").notNull(),
   updated: timestamp("updated", { withTimezone: true }).defaultNow().notNull(),
 });
@@ -66,6 +73,7 @@ export const messages = pgTable("messages", {
 export const getProfile = cache(
   async () => (await db.select().from(profile).where(eq(profile.id, 1)))[0],
 );
+export const visible = sql`entry_visible(${entries.published},${entries.publishAt})`;
 export const getEntry = cache(
   async (section: string, slug: string) =>
     (
@@ -73,29 +81,44 @@ export const getEntry = cache(
         .select()
         .from(entries)
         .where(
-          and(
-            eq(entries.published, true),
-            eq(entries.section, section),
-            eq(entries.slug, slug),
-          ),
+          and(visible, eq(entries.section, section), eq(entries.slug, slug)),
         )
     )[0],
 );
-export function list(section: string, limit = 100, offset = 0) {
+export function list(
+  section: string,
+  limit = 100,
+  offset = 0,
+  filters: { q?: string; category?: string; tag?: string } = {},
+) {
   return db
     .select({
       id: entries.id,
       title: entries.title,
       summary: entries.summary,
       tag: entries.tag,
+      tags: entries.tags,
       section: entries.section,
       slug: entries.slug,
       cover: entries.cover,
       updated: entries.updated,
     })
     .from(entries)
-    .where(and(eq(entries.section, section), eq(entries.published, true)))
-    .orderBy(desc(entries.updated), entries.slug)
+    .where(
+      and(
+        eq(entries.section, section),
+        visible,
+        filters.q
+          ? sql`strpos(lower(concat_ws(' ',title,summary,body,tag,array_to_string(tags,' '))),lower(${filters.q}))>0`
+          : undefined,
+        filters.category ? eq(entries.tag, filters.category) : undefined,
+        filters.tag ? sql`${filters.tag}=ANY(${entries.tags})` : undefined,
+      ),
+    )
+    .orderBy(
+      desc(sql`coalesce(${entries.publishAt},${entries.updated})`),
+      entries.slug,
+    )
     .limit(limit)
     .offset(offset);
 }
