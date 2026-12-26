@@ -43,14 +43,26 @@ export default async function Home() {
             )}
           </div>
         </div>
-        <Image
-          priority
-          width={520}
-          height={410}
-          className="art"
-          src="/desk.svg"
-          alt="Góc làm việc với máy tính cổ điển và cây xanh"
-        />
+        {p.avatar ? (
+          <Image
+            priority
+            unoptimized
+            width={410}
+            height={410}
+            className="avatar"
+            src={"/media/" + p.avatar}
+            alt={p.name}
+          />
+        ) : (
+          <Image
+            priority
+            width={520}
+            height={410}
+            className="art"
+            src="/desk.svg"
+            alt="Góc làm việc với máy tính cổ điển và cây xanh"
+          />
+        )}
       </section>
       {projects.length > 0 && (
         <section className="block">

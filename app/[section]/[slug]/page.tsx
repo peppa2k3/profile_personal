@@ -1,5 +1,6 @@
 import { getEntry } from "@/lib/db";
 import { notFound } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 type Props = { params: Promise<{ section: string; slug: string }> };
 export async function generateMetadata({ params }: Props) {
@@ -14,6 +15,7 @@ export async function generateMetadata({ params }: Props) {
       title: item.title,
       description: item.summary,
       type: "article",
+      images: item.cover ? ["/media/" + item.cover] : undefined,
     },
   };
 }
@@ -33,6 +35,17 @@ export default async function Detail({ params }: Props) {
           timeZone: "Asia/Ho_Chi_Minh",
         })}
       </small>
+      {item.cover && (
+        <Image
+          priority
+          unoptimized
+          className="story-image"
+          width={790}
+          height={440}
+          src={"/media/" + item.cover}
+          alt=""
+        />
+      )}
       <h3>{item.summary}</h3>
       <p className="prose">{item.body}</p>
       {item.url && (

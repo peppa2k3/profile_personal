@@ -6,3 +6,7 @@ test-results
 playwright-report
 *.log
 *.tsbuildinfo
+
+legacy-data
+uploads
+*.dump

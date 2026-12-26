@@ -1,6 +1,6 @@
 {
   "name": "personal-platform",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
@@ -11,7 +11,9 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
     "owner": "node --env-file-if-exists=.env --import tsx scripts/owner.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "import:legacy": "node --env-file-if-exists=.env --import tsx scripts/import.ts",
+    "test:integration": "node --import tsx --test tests/*.integration.ts"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
@@ -20,19 +22,25 @@
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
+    "nodemailer": "^11.3.0",
     "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
+    "otpauth": "^9.6.0",
     "prettier": "^3.10.3",
     "tsx": "^4.23.16",
     "typescript": "5.9"

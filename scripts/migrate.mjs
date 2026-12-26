@@ -1,5 +1,6 @@
 import { readFile, readdir } from "node:fs/promises";
 import { getMigrations } from "better-auth/db/migration";
+import { twoFactor } from "better-auth/plugins/two-factor";
 import pg from "pg";
 if (!process.env.DATABASE_URL) throw Error("Missing DATABASE_URL");
 const database = new pg.Pool({ connectionString: process.env.DATABASE_URL });
@@ -9,7 +10,7 @@ try {
   if (process.argv.includes("--demo")) {
     await client.query(await readFile("db/demo.sql", "utf8"));
   } else {
-    const plan = await getMigrations({ database });
+    const plan = await getMigrations({ database, plugins: [twoFactor()] });
     await plan.runMigrations();
     await client.query("BEGIN");
     await client.query(

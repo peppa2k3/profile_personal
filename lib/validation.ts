@@ -2,12 +2,17 @@ import { z } from "zod";
 import { createHash } from "node:crypto";
 const field = (max: number) => z.string().trim().min(1).max(max);
 const link = z.union([z.literal(""), z.url({ protocol: /^https$/ }).max(1024)]);
+const image = z
+  .union([z.uuid(), z.literal("")])
+  .optional()
+  .transform((id) => id || null);
 export const profileSchema = z.object({
   name: field(64),
   role: field(90),
   bio: field(800),
   experience: z.string().trim().max(4000),
   github: link,
+  avatar: image,
 });
 export const entrySchema = z.object({
   section: z.enum(["projects", "blog"]),
@@ -17,6 +22,7 @@ export const entrySchema = z.object({
   summary: field(300),
   body: field(50000),
   url: link,
+  cover: image,
   published: z.literal("on").optional().transform(Boolean),
 });
 export const contactSchema = z.object({

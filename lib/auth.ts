@@ -1,3 +1,4 @@
+import { twoFactor } from "better-auth/plugins/two-factor";
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { pool } from "./db";
@@ -18,7 +19,10 @@ export function makeAuth(bootstrap = false) {
       minPasswordLength: 14,
     },
     session: { expiresIn: 60 * 60 * 12, disableSessionRefresh: true },
-    plugins: bootstrap ? [] : [nextCookies()],
+    plugins: [
+      twoFactor({ issuer: "Personal Platform" }),
+      ...(bootstrap ? [] : [nextCookies()]),
+    ],
   });
 }
 let instance: ReturnType<typeof makeAuth> | undefined;
