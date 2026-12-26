@@ -17,6 +17,8 @@ import tempfile
 from pathlib import Path
 
 # -I does not add the script directory. Both code files must be reviewed at the pinned app revision.
+# Running as root from an admin checkout must not leave root-owned bytecode behind.
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from staging_config import APP, ENVIRONMENT, USER, PROJECT, PORT, config, bytes_json
 
