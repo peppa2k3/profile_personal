@@ -3,7 +3,9 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth, ownerEmail } from "@/lib/auth";
 import { requireOwner } from "@/lib/owner";
-import { db, entries, profile, assets, messages, allow } from "@/lib/db";
+import { notify } from "@/lib/notifications";
+import { after } from "next/server";
+import { db, media, entries, profile, assets, messages, allow } from "@/lib/db";
 import {
   profileSchema,
   entrySchema,
@@ -21,15 +23,18 @@ export async function login(data: FormData) {
   const email = String(data.get("email")).trim().toLowerCase();
   if (email !== ownerEmail() || password.length > 128)
     redirect("/admin/login?error=login");
+  let challenge = false;
   try {
-    await auth().api.signInEmail({
+    const response = await auth().api.signInEmail({
       body: { email, password },
       headers: await headers(),
     });
+    challenge =
+      "twoFactorRedirect" in response && Boolean(response.twoFactorRedirect);
   } catch {
     redirect("/admin/login?error=login");
   }
-  redirect("/admin");
+  redirect(challenge ? "/admin/verify" : "/admin");
 }
 export async function logout() {
   await auth().api.signOut({ headers: await headers() });
@@ -40,7 +45,11 @@ export async function contact(data: FormData) {
   if (!result.success || data.get("website"))
     redirect("/contact?status=invalid");
   if (!(await allow("contact", 5))) redirect("/contact?status=limit");
-  await db.insert(messages).values(result.data);
+  const [message] = await db
+    .insert(messages)
+    .values(result.data)
+    .returning({ id: messages.id });
+  if (process.env.SMTP_HOST) after(() => notify(message.id));
   redirect("/contact?status=sent");
 }
 function back(tab: string, status = "saved"): never {
@@ -77,8 +86,10 @@ export async function saveEntry(data: FormData) {
 }
 export async function remove(data: FormData) {
   await requireOwner();
-  const tab = z.enum(["entries", "files", "messages"]).parse(data.get("tab"));
-  const table = { entries, files: assets, messages }[tab];
+  const tab = z
+    .enum(["entries", "files", "messages", "media"])
+    .parse(data.get("tab"));
+  const table = { entries, files: assets, messages, media }[tab];
   await db.delete(table).where(eq(table.id, z.uuid().parse(data.get("id"))));
   back(tab);
 }
@@ -87,13 +98,11 @@ export async function upload(data: FormData) {
   const file = data.get("file");
   if (!(file instanceof File) || !validFile(file.name, file.size))
     back("files", "invalid");
-  await db
-    .insert(assets)
-    .values({
-      name: file.name,
-      size: file.size,
-      bytes: Buffer.from(await file.arrayBuffer()),
-    });
+  await db.insert(assets).values({
+    name: file.name,
+    size: file.size,
+    bytes: Buffer.from(await file.arrayBuffer()),
+  });
   back("files");
 }
 export async function manage(data: FormData) {
@@ -116,6 +125,7 @@ export async function manage(data: FormData) {
   }
   if (op === "cv") {
     await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(99189)`);
       const [file] = await tx
         .select({
           name: assets.name,
@@ -130,7 +140,10 @@ export async function manage(data: FormData) {
         .update(assets)
         .set({ cv: false, listed: false, digest: null, expires: null })
         .where(eq(assets.cv, true));
-      await tx.update(assets).set({ cv: true, listed: true }).where(match);
+      await tx
+        .update(assets)
+        .set({ cv: true, listed: true, activated: new Date() })
+        .where(match);
     });
   } else {
     const values =
@@ -142,4 +155,16 @@ export async function manage(data: FormData) {
     await db.update(assets).set(values).where(match);
   }
   back("files");
+}
+
+export async function retryNotification(data: FormData) {
+  await requireOwner();
+  const id = z.uuid().parse(data.get("id"));
+  await notify(id);
+  back("messages");
+}
+
+export async function restoreCV(data: FormData) {
+  data.set("op", "cv");
+  await manage(data);
 }

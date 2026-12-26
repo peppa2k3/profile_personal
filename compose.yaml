@@ -30,7 +30,13 @@ services:
     build:
       context: .
       target: web
-    environment: *app
+    environment:
+      <<: *app
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
     ports: ["127.0.0.1:3000:3000"]
     depends_on:
       migrate:

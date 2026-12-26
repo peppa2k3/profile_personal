@@ -26,11 +26,13 @@ export const profile = pgTable("profile", {
   bio: str("bio"),
   role: str("role"),
   github: str("github"),
+  avatar: uuid("avatar"),
   experience: str("experience"),
 });
 export const entries = pgTable("entries", {
   id: id(),
   section: str("section"),
+  cover: uuid("cover"),
   slug: str("slug"),
   title: str("title"),
   summary: str("summary"),
@@ -46,6 +48,7 @@ export const assets = pgTable("assets", {
   name: str("name"),
   size: integer("size").notNull(),
   bytes: binary("bytes").notNull(),
+  activated: timestamp("activated", { withTimezone: true }),
   cv: boolean("cv").notNull().default(false),
   listed: boolean("listed").notNull().default(false),
   digest: text("digest"),
@@ -55,6 +58,7 @@ export const assets = pgTable("assets", {
 export const messages = pgTable("messages", {
   id: id(),
   name: str("name"),
+  delivery: str("delivery").default("off"),
   email: str("email"),
   body: str("body"),
   created: timestamp("created", { withTimezone: true }).notNull().defaultNow(),
@@ -86,6 +90,7 @@ export function list(section: string, limit = 100, offset = 0) {
       tag: entries.tag,
       section: entries.section,
       slug: entries.slug,
+      cover: entries.cover,
       updated: entries.updated,
     })
     .from(entries)
@@ -101,6 +106,7 @@ export function files(publicOnly = true) {
       name: assets.name,
       size: assets.size,
       cv: assets.cv,
+      activated: assets.activated,
       listed: assets.listed,
       expires: assets.expires,
     })
@@ -108,8 +114,8 @@ export function files(publicOnly = true) {
     .where(publicOnly ? eq(assets.listed, true) : undefined)
     .orderBy(desc(assets.created));
 }
-// Shared across instances, with only two fixed keys. Never trust client-supplied IP headers.
-export async function allow(key: "contact" | "login", limit: number) {
+// Shared across instances, with fixed keys. Never trust client-supplied IP headers.
+export async function allow(key: "contact" | "login" | "otp", limit: number) {
   const result =
     await db.execute(sql`INSERT INTO quotas VALUES (${key},1,now()+interval '1 minute')
  ON CONFLICT(key) DO UPDATE SET hits=CASE WHEN quotas.until_at<=now() THEN 1 ELSE quotas.hits+1 END,
@@ -117,3 +123,9 @@ export async function allow(key: "contact" | "login", limit: number) {
  RETURNING hits`);
   return Number(result.rows[0].hits) <= limit;
 }
+
+export const media = pgTable("media", {
+  id: id(),
+  label: str("label"),
+  bytes: binary("bytes").notNull(),
+});

@@ -49,7 +49,7 @@ test("Inbox, drafts, publication, private files and link revocation", async ({
   await page.getByText("Nội dung", { exact: true }).click();
   await page.getByText("+ Tạo nội dung").click();
   const editor = page.locator("details[open] form").first();
-  await editor.locator("select").selectOption("blog");
+  await editor.locator("select[name=section]").selectOption("blog");
   for (const name of ["title", "slug", "tag", "summary", "body"])
     await editor
       .locator("[name=" + name + "]")
@@ -75,13 +75,11 @@ test("Inbox, drafts, publication, private files and link revocation", async ({
   await item.getByText("Xóa").click();
   await expect(item).toHaveCount(0);
   await page.getByText("Tệp & CV").click();
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: slug + ".txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from(slug),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: slug + ".txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(slug),
+  });
   await page.getByRole("button", { name: "Tải lên", exact: true }).click();
   const file = page.locator("article").filter({ hasText: slug });
   await expect(file).toContainText("Riêng tư");
@@ -121,13 +119,11 @@ test("Profile edits and CV visibility follow owner settings", async ({
     .not.toContain(name);
   await page.getByText("Tệp & CV").click();
   const sample = "%PDF-1.4\n%%EOF";
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: name + ".pdf",
-      mimeType: "application/pdf",
-      buffer: Buffer.from(sample),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: name + ".pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(sample),
+  });
   await page.getByRole("button", { name: "Tải lên", exact: true }).click();
   const file = page.locator("article").filter({ hasText: name });
   await expect(file).toContainText("Riêng tư");
@@ -139,6 +135,29 @@ test("Profile edits and CV visibility follow owner settings", async ({
   await expect(file.getByText("Chuyển về riêng tư")).toBeVisible();
   expect(await (await request.get("/")).text()).toContain(path);
   expect(await (await request.get(path)).text()).toBe(sample);
+  const secondName = randomUUID() + ".pdf";
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: secondName,
+      mimeType: "application/pdf",
+      buffer: Buffer.from(sample),
+    });
+  await page.getByRole("button", { name: "Tải lên", exact: true }).click();
+  const second = page.locator("article").filter({ hasText: secondName });
+  await second.getByText("Dùng làm CV công khai").click();
+  await expect(second).toContainText("Chuyển về riêng tư");
+  expect((await request.get(path)).status()).toBe(404);
+  await page
+    .locator(".version")
+    .filter({ hasText: name })
+    .getByText("Khôi phục CV")
+    .click();
+  await expect(file).toContainText("Chuyển về riêng tư");
+  expect((await request.get(path)).status()).toBe(200);
+  page.once("dialog", (d) => d.accept());
+  await second.getByText("Xóa").click();
+  await expect(second).toHaveCount(0);
   await file.getByText("Chuyển về riêng tư").click();
   await expect(file).toContainText("Riêng tư");
   expect((await request.get(path)).status()).toBe(404);
@@ -146,4 +165,77 @@ test("Profile edits and CV visibility follow owner settings", async ({
   page.once("dialog", (dialog) => dialog.accept());
   await file.getByText("Xóa").click();
   await expect(file).toHaveCount(0);
+});
+
+import { type Page } from "@playwright/test";
+import { TOTP } from "otpauth";
+import sharp from "sharp";
+async function signIn(page: Page) {
+  await page.goto("/admin/login");
+  await page.getByLabel("Email").fill(process.env.OWNER_EMAIL!);
+  await page.getByLabel("Mật khẩu").fill(process.env.OWNER_PASSWORD!);
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+}
+test("Images stay private until assigned and disappear on removal", async ({
+  page,
+  request,
+}) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Thư viện ảnh" }).click();
+  const label = randomUUID();
+  const buffer = await sharp({
+    create: { width: 100, height: 100, channels: 3, background: "orange" },
+  })
+    .png()
+    .toBuffer();
+  await page.getByLabel("Tên ảnh").fill(label);
+  await page
+    .locator("[name=photo]")
+    .setInputFiles({ name: "test.png", mimeType: "image/png", buffer });
+  await page.getByText("Thêm ảnh").click();
+  const photo = page.locator("article").filter({ hasText: label });
+  await expect(photo).toContainText("Riêng tư");
+  const url = (await photo.locator("img").getAttribute("src"))!.replace(
+    "/admin",
+    "",
+  );
+  expect((await request.get(url)).status()).toBe(404);
+  await page.getByText("Hồ sơ", { exact: true }).click();
+  await page.locator("[name=avatar]").selectOption({ label });
+  await page.getByText("Lưu hồ sơ").click();
+  await expect.poll(async () => (await request.get(url)).status()).toBe(200);
+  expect((await request.get(url)).headers()["content-type"]).toBe("image/webp");
+  await page.getByRole("link", { name: "Thư viện ảnh" }).click();
+  page.once("dialog", (d) => d.accept());
+  await photo.getByText("Xóa").click();
+  await expect(photo).toHaveCount(0);
+  expect((await request.get(url)).status()).toBe(404);
+});
+test("TOTP enrollment, login challenge, recovery and disable", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.getByText("Bảo mật", { exact: true }).click();
+  await page.getByLabel("Mật khẩu hiện tại").fill(process.env.OWNER_PASSWORD!);
+  await page.getByText("Thiết lập xác thực").click();
+  await expect(page.locator(".key")).toBeVisible();
+  const secret = await page.locator(".key").innerText();
+  const backup = await page.locator(".codes code").first().innerText();
+  const totp = new TOTP({ secret });
+  await page.locator("[name=code]").fill(totp.generate());
+  await page.getByText("Xác nhận bật").click();
+  await expect(page.getByText("Tắt xác thực hai bước")).toBeVisible();
+  await page.getByText("Đăng xuất").click();
+  await expect(page).toHaveURL(/login$/);
+  await signIn(page);
+  await expect(page).toHaveURL(/verify$/);
+  const admin = await page.context().request.get("/admin");
+  expect(admin.url()).toContain("/admin/login");
+  await page.getByLabel("Dùng mã dự phòng").check();
+  await page.getByLabel("Mã xác thực").fill(backup);
+  await page.getByText("Xác minh", { exact: true }).click();
+  await page.getByText("Bảo mật", { exact: true }).click();
+  await page.getByLabel("Mật khẩu hiện tại").fill(process.env.OWNER_PASSWORD!);
+  await page.getByText("Tắt xác thực hai bước").click();
+  await expect(page.getByText("Thiết lập xác thực")).toBeVisible();
 });

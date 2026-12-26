@@ -1,3 +1,8 @@
+import Security from "@/components/security";
+import Gallery from "./photos";
+import PhotoSelect from "@/components/photo-select";
+import { photos, type Photo } from "@/lib/media";
+import { retryNotification, restoreCV } from "@/app/actions";
 import { requireOwner } from "@/lib/owner";
 import { db, entries, getProfile, files, messages } from "@/lib/db";
 import { desc } from "drizzle-orm";
@@ -7,7 +12,9 @@ import Link from "next/link";
 const tabs = {
   profile: "Hồ sơ",
   entries: "Nội dung",
+  media: "Thư viện ảnh",
   files: "Tệp & CV",
+  security: "Bảo mật",
   messages: "Hộp thư",
 };
 export default async function Admin({
@@ -15,9 +22,14 @@ export default async function Admin({
 }: {
   searchParams: Promise<{ tab?: string; status?: string }>;
 }) {
-  await requireOwner();
+  const owner = await requireOwner();
   const { tab = "profile", status } = await searchParams;
+  const uploads = tab === "files" ? await files(false) : [];
+  const versions = uploads
+    .filter((f) => f.activated)
+    .sort((a, b) => Number(b.activated) - Number(a.activated));
   const p = await getProfile();
+  const images = ["profile", "entries"].includes(tab) ? await photos() : [];
   return (
     <section className="admin">
       <div className="split">
@@ -46,6 +58,10 @@ export default async function Admin({
               : "Dữ liệu không hợp lệ. Kiểm tra định dạng và giới hạn."}
         </p>
       )}
+      {tab === "security" && (
+        <Security enabled={Boolean(owner.twoFactorEnabled)} />
+      )}
+      {tab === "media" && <Gallery />}
       {tab === "profile" && (
         <form action={saveProfile} className="panel">
           <label>
@@ -82,6 +98,7 @@ export default async function Admin({
               defaultValue={p.github}
             />
           </label>
+          <PhotoSelect name="avatar" current={p.avatar} photos={images} />
           <Submit>Lưu hồ sơ</Submit>
         </form>
       )}
@@ -89,7 +106,7 @@ export default async function Admin({
         <>
           <details className="panel">
             <summary>+ Tạo nội dung</summary>
-            <Editor />
+            <Editor images={images} />
           </details>
           {(await db.select().from(entries).orderBy(desc(entries.updated))).map(
             (item) => (
@@ -100,7 +117,7 @@ export default async function Admin({
                 <summary>
                   {item.title} · {item.published ? "Công khai" : "Nháp"}
                 </summary>
-                <Editor item={item} />
+                <Editor item={item} images={images} />
                 <Remove tab="entries" id={item.id} />
               </details>
             ),
@@ -118,10 +135,48 @@ export default async function Admin({
             <Submit>Tải lên</Submit>
           </form>
           <p>Đặt CV mới sẽ ẩn CV trước đó và thu hồi link của CV cũ.</p>
-          {(await files(false)).map((f) => (
+          {versions.length > 0 && (
+            <section className="panel">
+              <h2>Phiên bản CV</h2>
+              <p>
+                Lần kích hoạt gần nhất của từng PDF. Khôi phục sẽ công khai bản
+                đã chọn.
+              </p>
+              {versions.map((f) => (
+                <div className="version" key={f.id}>
+                  <div>
+                    <strong>{f.name}</strong>
+                    <br />
+                    <small>
+                      {f.activated?.toLocaleString("vi-VN", {
+                        timeZone: "Asia/Ho_Chi_Minh",
+                      })}
+                    </small>
+                  </div>
+                  {f.cv ? (
+                    <strong>Đang dùng</strong>
+                  ) : (
+                    <form action={restoreCV}>
+                      <input type="hidden" name="id" value={f.id} />
+                      <Submit>Khôi phục CV</Submit>
+                    </form>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
+          {uploads.map((f) => (
             <article className="panel" key={f.id}>
               <a href={"/admin/download/" + f.id}>{f.name} ↓</a> ·{" "}
               {f.cv ? "CV" : f.listed ? "Công khai" : "Riêng tư"}
+              {f.activated && (
+                <p>
+                  {f.cv ? "Kích hoạt" : "CV trước đây"} ·{" "}
+                  {f.activated.toLocaleString("vi-VN", {
+                    timeZone: "Asia/Ho_Chi_Minh",
+                  })}
+                </p>
+              )}
               <FileActions
                 id={f.id}
                 listed={f.listed}
@@ -148,13 +203,35 @@ async function Inbox() {
           {m.created.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
           <p className="prose">{m.body}</p>
           <a href={"mailto:" + m.email}>{m.email}</a>
+          <p>
+            Thông báo email ·{" "}
+            {m.delivery === "sent"
+              ? "Đã gửi"
+              : m.delivery === "failed"
+                ? "Gửi lỗi"
+                : m.delivery === "pending"
+                  ? "Đang gửi"
+                  : "Chưa gửi"}
+          </p>
+          {process.env.SMTP_HOST && ["off", "failed"].includes(m.delivery) && (
+            <form action={retryNotification}>
+              <input type="hidden" name="id" value={m.id} />
+              <Submit>Gửi thông báo</Submit>
+            </form>
+          )}
           <Remove tab="messages" id={m.id} />
         </article>
       ))}
     </>
   );
 }
-function Editor({ item }: { item?: typeof entries.$inferSelect }) {
+function Editor({
+  item,
+  images,
+}: {
+  item?: typeof entries.$inferSelect;
+  images: Photo[];
+}) {
   return (
     <form action={saveEntry}>
       <input type="hidden" name="id" value={item?.id ?? ""} />
@@ -165,6 +242,7 @@ function Editor({ item }: { item?: typeof entries.$inferSelect }) {
           <option value="blog">Bài viết</option>
         </select>
       </label>
+      <PhotoSelect name="cover" current={item?.cover} photos={images} />
       <label>
         Tiêu đề
         <input
