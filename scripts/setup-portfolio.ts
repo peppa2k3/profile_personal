@@ -4,6 +4,7 @@ import { pool } from "../lib/db";
 import sharp from "sharp";
 import { z } from "zod";
 import { projectSchema } from "../lib/portfolio-validation";
+async function main() {
 const content = JSON.parse(await readFile("data/hai-portfolio.json","utf8")) as {
   name:string; role:string; bio:string; github:string;
   skills:{group:string;items:string[]}[];
@@ -68,3 +69,6 @@ try {
     console.log("PORTFOLIO SETUP PASS");
   }
 } catch(e){if(apply)await c.query("ROLLBACK");throw e;} finally {c.release();await pool.end();}
+
+}
+main().catch((error:unknown)=>{ console.error('Portfolio setup failed:',error instanceof Error?error.message:'unknown'); process.exitCode=1; });
