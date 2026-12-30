@@ -29,7 +29,7 @@ export default async function Layout({
               <span>
                 <Terminal strokeWidth={3} size={23} />
               </span>
-              {p.name.split(" ").at(-1)}
+              {p.name}
               <b>.</b>
             </Link>
             <Nav />

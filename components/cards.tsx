@@ -9,6 +9,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import type { list } from "@/lib/db";
+import { ProjectStatus } from "./portfolio-view";
 export default function Cards({
   rows,
 }: {
@@ -28,7 +29,7 @@ export default function Cards({
           <Link
             key={item.id}
             href={"/" + item.section + "/" + item.slug}
-            className="card"
+            className="card project-card"
           >
             {item.cover ? (
               <Image
@@ -47,9 +48,11 @@ export default function Cards({
                 <ArrowUpRight size={22} />
               </div>
             )}
+            <div className="card-meta"><small>{item.tag}</small>{item.section==="projects"&&<ProjectStatus status={item.projectStatus}/>}</div>
             <h3>{item.title}</h3>
             <p>{item.summary}</p>
-            <small>{item.tag}</small>
+            {item.tags.length>0&&<div className="tech-tags card-tags">{item.tags.slice(0,6).map(t=><span key={t}>{t}</span>)}</div>}
+            <span className="card-cta">Xem chi tiết <ArrowUpRight size={17}/></span>
           </Link>
         );
       })}

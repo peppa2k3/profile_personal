@@ -1,7 +1,7 @@
 name: Verify platform
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, feature/v1.3-portfolio-showcase]
   pull_request:
 permissions:
   contents: read
@@ -39,4 +39,52 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+      - name: Verify curated portfolio setup on disposable database
+        run: |
+          npm run portfolio:setup -- --name 'Nguyễn Văn A' --apply
+          npm run portfolio:setup -- --name 'Hải Đặng' --apply
+          PORTFOLIO_CURATED_TEST=true npm run e2e -- --grep 'Portfolio exhibit'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portfolio-preview
+          path: test-results/portfolio-*.png
       - run: docker build -t personal-platform:ci .
+  publish-web:
+    if: github.ref == 'refs/heads/feature/v1.3-portfolio-showcase' && github.event_name == 'push'
+    needs: test
+    permissions:
+      contents: read
+      packages: write
+    uses: peppa2k3/infra-deploy/.github/workflows/build-image.yml@a8e19bb47a7208950d1e11dfab6aeb8e3b6fd4c7
+    with:
+      image: ghcr.io/peppa2k3/profile_personal/web
+      dockerfile: Dockerfile
+  publish-tools:
+    if: github.ref == 'refs/heads/feature/v1.3-portfolio-showcase' && github.event_name == 'push'
+    needs: test
+    permissions:
+      contents: read
+      packages: write
+    uses: peppa2k3/infra-deploy/.github/workflows/build-image.yml@a8e19bb47a7208950d1e11dfab6aeb8e3b6fd4c7
+    with:
+      image: ghcr.io/peppa2k3/profile_personal/migrate
+      dockerfile: deploy/Dockerfile.migrate
+  release:
+    needs: [publish-web, publish-tools]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Report exact verified image pair
+        env:
+          WEB: ${{ needs.publish-web.outputs.image_ref }}
+          MIGRATE: ${{ needs.publish-tools.outputs.image_ref }}
+          WEB_SHA: ${{ needs.publish-web.outputs.source_sha }}
+          MIGRATE_SHA: ${{ needs.publish-tools.outputs.source_sha }}
+        run: |
+          python3 - <<'PY'
+          import json,os,re
+          assert os.environ["WEB_SHA"] == os.environ["MIGRATE_SHA"] == os.environ["GITHUB_SHA"]
+          for service in ("WEB","MIGRATE"):
+              assert re.fullmatch(r"ghcr\.io/peppa2k3/profile_personal/"+service.lower()+r"@sha256:[a-f0-9]{64}",os.environ[service])
+          print("PROFILE_RELEASE="+json.dumps({"release":os.environ["GITHUB_SHA"],"images":{"web":os.environ["WEB"],"migrate":os.environ["MIGRATE"]}}))
+          PY

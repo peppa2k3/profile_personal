@@ -5,8 +5,9 @@
 | 1.0 | Trang cá nhân tiếng Việt, kinh nghiệm, liên hệ, quản trị một chủ sở hữu, dự án và bài viết dạng văn bản, kho tệp nhỏ, chia sẻ có hạn, SEO, Docker và CI |
 | [1.1](UPGRADE-1.1.md) | Nhập dữ liệu cũ có dry run, thư viện ảnh, CV nhiều phiên bản, email thông báo và xác thực hai bước |
 | [1.2](UPGRADE-1.2.md) | Trình soạn thảo Markdown, thẻ, tìm kiếm, lịch đăng, GitHub sync |
-| 1.3 | Kho S3 riêng tư, tải tiếp, quét tệp, mật khẩu và hạn mức tải |
-| 1.4 | Thống kê, công cụ IT, staging, kiểm tra phục hồi và chuyển domain |
+| [1.3](UPGRADE-1.3.md) | Portfolio chuyên nghiệp, kỹ năng, kinh nghiệm, chứng chỉ, case study, ảnh và tài liệu |
+| 1.4 | Kho S3 riêng tư, tải tiếp, quét tệp, mật khẩu và hạn mức tải |
+| 1.5 | Thống kê, công cụ IT, staging, kiểm tra phục hồi và chuyển domain |
 
 ## Tham chiếu nghiệp vụ
 

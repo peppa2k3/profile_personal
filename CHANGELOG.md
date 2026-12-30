@@ -1,3 +1,9 @@
+## 1.3.0 — Professional portfolio
+
+- Giao diện công nghệ responsive, dự án nổi bật, skill matrix, timeline và trang chứng chỉ.
+- Quản trị case study, gallery, liên kết source/demo, metadata tài liệu; giữ quyền riêng tư của file.
+- Migration bổ sung và công cụ setup hồ sơ Hải Đặng từ dữ liệu repo công khai được duyệt.
+
 # 1.2.0 · 2026-12-26
 
 - Soạn Markdown có thanh công cụ, xem trước và tô màu khối mã.

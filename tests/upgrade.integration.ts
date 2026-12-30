@@ -23,6 +23,7 @@ test("upgrade v1 tables, dry run, rollback on error, import and repeat without d
     );
     await client.query(await readFile("db/002.sql", "utf8"));
     await client.query(await readFile("db/003.sql", "utf8"));
+    await client.query(await readFile("db/004.sql", "utf8"));
     assert.ok(
       (await client.query("SELECT activated FROM assets WHERE cv")).rows[0]
         .activated,

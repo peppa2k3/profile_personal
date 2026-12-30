@@ -8,6 +8,9 @@ export default function Nav() {
       {Object.entries({
         "/": "Trang chủ",
         "/projects": "Dự án",
+        "/skills": "Kỹ năng",
+        "/certificates": "Chứng chỉ",
+        "/about": "Giới thiệu",
         "/blog": "Bài viết",
         "/files": "Kho tệp",
       }).map(([href, title]) => (

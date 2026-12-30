@@ -53,6 +53,9 @@ const binary = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 export const assets = pgTable("assets", {
   id: id(),
   name: str("name"),
+  title: str("title").default(""),
+  description: str("description").default(""),
+  category: str("category").default(""),
   size: integer("size").notNull(),
   bytes: binary("bytes").notNull(),
   activated: timestamp("activated", { withTimezone: true }),
@@ -61,6 +64,12 @@ export const assets = pgTable("assets", {
   digest: text("digest"),
   expires: timestamp("expires", { withTimezone: true }),
   created: timestamp("created", { withTimezone: true }).defaultNow(),
+});
+export const projectDetails = pgTable("project_details", {
+  entryId: uuid("entry_id").primaryKey(),
+  role: str("role").default(""),
+  status: str("status").default("active"),
+  featured: boolean("featured").notNull().default(false),
 });
 export const messages = pgTable("messages", {
   id: id(),
@@ -102,8 +111,12 @@ export function list(
       slug: entries.slug,
       cover: entries.cover,
       updated: entries.updated,
+      projectStatus: projectDetails.status,
+      projectRole: projectDetails.role,
+      featured: projectDetails.featured,
     })
     .from(entries)
+    .leftJoin(projectDetails,eq(projectDetails.entryId,entries.id))
     .where(
       and(
         eq(entries.section, section),
@@ -116,6 +129,7 @@ export function list(
       ),
     )
     .orderBy(
+      desc(sql`coalesce(${projectDetails.featured},false)`),
       desc(sql`coalesce(${entries.publishAt},${entries.updated})`),
       entries.slug,
     )
@@ -127,6 +141,9 @@ export function files(publicOnly = true) {
     .select({
       id: assets.id,
       name: assets.name,
+      title: assets.title,
+      description: assets.description,
+      category: assets.category,
       size: assets.size,
       cv: assets.cv,
       activated: assets.activated,

@@ -15,7 +15,7 @@ export default async function sitemap() {
     .from(entries)
     .where(visible);
   return [
-    ...["", "/projects", "/blog", "/files", "/contact"].map((path) => ({
+    ...["", "/projects", "/blog", "/files", "/skills", "/certificates", "/about", "/contact"].map((path) => ({
       url: base + path,
     })),
     ...rows.map((r) => ({

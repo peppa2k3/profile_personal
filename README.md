@@ -1,6 +1,8 @@
-# Personal Platform · v1.2.0
+# Personal Platform · v1.3.0
 
 Website cá nhân có trang quản trị tiếng Việt. Một ứng dụng Next.js App Router dùng TypeScript, PostgreSQL, Drizzle ORM và Better Auth. Giao diện responsive, font cục bộ và hình minh họa SVG. Xem [lộ trình và cách chuyển dữ liệu](docs/ROADMAP.md).
+
+Xem [hướng dẫn nâng cấp portfolio 1.3](docs/UPGRADE-1.3.md) cho kỹ năng, chứng chỉ, case study, gallery và tài liệu.
 
 Xem [hướng dẫn nâng cấp 1.2](docs/UPGRADE-1.2.md) để dùng Markdown, tự lưu, khôi phục phiên bản, hẹn giờ đăng, tìm kiếm và đồng bộ GitHub.
 

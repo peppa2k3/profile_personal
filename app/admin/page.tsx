@@ -1,4 +1,6 @@
 import { Content, Dashboard } from "./content";
+import { PortfolioAdmin, ShowcaseAdmin } from "./portfolio";
+import { saveFileMetadata } from "./portfolio-actions";
 import Security from "@/components/security";
 import Gallery from "./photos";
 import PhotoSelect from "@/components/photo-select";
@@ -13,6 +15,8 @@ import Link from "next/link";
 const tabs = {
   profile: "Hồ sơ",
   entries: "Nội dung",
+  portfolio: "Kỹ năng & chứng chỉ",
+  showcase: "Showcase dự án",
   media: "Thư viện ảnh",
   files: "Tệp & CV",
   security: "Bảo mật",
@@ -111,6 +115,8 @@ export default async function Admin({
         </form>
       )}
       {tab === "entries" && <Content images={images} />}
+      {tab === "portfolio" && <PortfolioAdmin />}
+      {tab === "showcase" && <ShowcaseAdmin />}
       {tab === "files" && (
         <>
           <form className="panel" action={upload}>
@@ -164,6 +170,13 @@ export default async function Admin({
                   })}
                 </p>
               )}
+              <details><summary>Sửa thông tin tệp</summary><form action={saveFileMetadata}>
+                <input type="hidden" name="id" value={f.id}/>
+                <label>Tiêu đề<input name="title" maxLength={160} defaultValue={f.title}/></label>
+                <label>Nhóm tài liệu<input name="category" maxLength={80} defaultValue={f.category}/></label>
+                <label>Mô tả<textarea name="description" maxLength={1000} defaultValue={f.description}/></label>
+                <Submit>Lưu thông tin</Submit>
+              </form></details>
               <FileActions
                 id={f.id}
                 listed={f.listed}

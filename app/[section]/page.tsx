@@ -43,7 +43,7 @@ export default async function Index({ params, searchParams }: Props) {
     "/" + section + "?" + new URLSearchParams({ ...filters, page: String(n) });
   return (
     <section>
-      <h1>{title}</h1>
+      <div className="page-intro"><span className="kicker">{section==="projects"?"02 / PROJECTS":"06 / ARTICLES"}</span><h1>{title}</h1><p>{section==="projects"?"Khám phá các dự án, công cụ, hệ thống và công nghệ thực tế.":"Ghi chép, chia sẻ kiến thức và quá trình học hỏi."}</p></div>
       <form className="filters" key={JSON.stringify(filters)}>
         <label>
           Tìm kiếm
